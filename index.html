@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>สร้างการ์ด QR Code — Amaze Friend Get Friends</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Library สร้าง QR Code แบบ Client-side -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- Library แปลง HTML Card เป็นรูปภาพ PNG -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    :root {
+      --primary: #FF5A1F;
+      --primary-dark: #E0430B;
+      --secondary: #00A859;
+      --bg: #F4F6F9;
+      --text: #1F2937;
+      --muted: #6B7280;
+      --card-bg: #FFFFFF;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: 'Prompt', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      background-color: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 900px;
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 800px) {
+      .container {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--card-bg);
+      padding: 24px;
+      border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+    }
+
+    h1 {
+      font-size: 1.35rem;
+      margin: 0 0 8px 0;
+      color: var(--text);
+    }
+
+    .subtitle {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin: 0 0 20px 0;
+      line-height: 1.5;
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+
+    textarea, input[type="text"] {
+      width: 100%;
+      padding: 12px;
+      border: 1.5px solid #D1D5DB;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    textarea:focus, input[type="text"]:focus {
+      border-color: var(--primary);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 92px;
+    }
+
+    .hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .status {
+      font-size: 0.82rem;
+      margin-top: 6px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      display: none;
+    }
+
+    .status.success {
+      display: block;
+      background: #ECFDF5;
+      color: #065F46;
+      border: 1px solid #A7F3D0;
+    }
+
+    .status.error {
+      display: block;
+      background: #FEF2F2;
+      color: #991B1B;
+      border: 1px solid #FECACA;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    button {
+      flex: 1;
+      padding: 12px 16px;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s, background-color 0.2s;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background-color: var(--primary);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--primary-dark);
+    }
+
+    .btn-download {
+      background-color: var(--secondary);
+      color: white;
+      width: 100%;
+      margin-top: 16px;
+    }
+
+    .btn-download:hover {
+      background-color: #008F4C;
+    }
+
+    .btn-download:disabled {
+      background-color: #9CA3AF;
+      cursor: not-allowed;
+    }
+
+    /* ส่วนการ์ดตัวอย่างที่จะถูกแคปเป็นรูป PNG */
+    .preview-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    #qr-card {
+      width: 340px;
+      background: linear-gradient(160deg, #FF6B2B 0%, #FF4B1F 55%, #E03A10 100%);
+      border-radius: 24px;
+      padding: 24px 20px 20px;
+      color: white;
+      text-align: center;
+      box-shadow: 0 12px 30px rgba(255, 75, 31, 0.25);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card-badge {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+
+    .card-title {
+      font-size: 1.45rem;
+      font-weight: 700;
+      line-height: 1.25;
+      margin: 0 0 6px 0;
+    }
+
+    .card-subtitle {
+      font-size: 0.9rem;
+      opacity: 0.95;
+      margin: 0 0 18px 0;
+      line-height: 1.4;
+    }
+
+    .qr-box {
+      background: white;
+      padding: 16px;
+      border-radius: 18px;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+      margin-bottom: 16px;
+    }
+
+    #qrcode {
+      width: 210px;
+      height: 210px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #qrcode img, #qrcode canvas {
+      max-width: 100%;
+      height: auto;
+    }
+
+    .qr-placeholder {
+      width: 210px;
+      height: 210px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #9CA3AF;
+      font-size: 0.85rem;
+      border: 2px dashed #E5E7EB;
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .scan-cta {
+      color: #FF4B1F;
+      font-weight: 700;
+      font-size: 0.9rem;
+      margin-top: 10px;
+    }
+
+    .card-steps {
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.8rem;
+      line-height: 1.5;
+      margin-bottom: 12px;
+    }
+
+    .card-footer {
+      font-size: 0.78rem;
+      opacity: 0.9;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .brand-tag {
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- ฝั่งกรอกข้อมูล -->
+    <div class="panel">
+      <h1>สร้างการ์ด QR Code ชวนสมัคร Amaze</h1>
+      <p class="subtitle">
+        วางลิงก์หรือข้อความชวนเพื่อนจากแอป Amaze ระบบจะดึงลิงก์และสร้างรูปการ์ดพร้อมให้ลูกค้าสแกนได้ทันที
+      </p>
+
+      <div class="form-group">
+        <label for="linkInput">ลิงก์ชวนเพื่อน (Friend Get Friends)</label>
+        <textarea
+          id="linkInput"
+          placeholder="วางข้อความหรือลิงก์ https://amaze.shop/app?type=referral&referral_code=... ที่นี่"
+        ></textarea>
+        <div class="hint">* สามารถก๊อปปี้ข้อความทั้งหมดจากแอปมาวางได้เลย ระบบจะตัดเอาเฉพาะลิงก์ให้อัตโนมัติ</div>
+        <div id="statusMsg" class="status"></div>
+      </div>
+
+      <div class="form-group">
+        <label for="headlineInput">ข้อความพาดหัวบนการ์ด</label>
+        <input
+          type="text"
+          id="headlineInput"
+          value="สมัคร Amaze ฟรี! รับคูปองลูกค้าใหม่"
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="subtextInput">ข้อความรอง</label>
+        <input
+          type="text"
+          id="subtextInput"
+          value="พร้อมดีลสุดคุ้ม สมัครง่าย ใช้เวลาไม่นาน"
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="staffInput">ชื่อพนักงาน / รหัสสาขา (แสดงมุมล่างการ์ด - ไม่บังคับ)</label>
+        <input
+          type="text"
+          id="staffInput"
+          placeholder="เช่น สาขา 01234 / น้องน้ำพริก"
+        />
+      </div>
+
+      <div class="btn-group">
+        <button class="btn-primary" onclick="generateCard()">สร้าง QR Code</button>
+      </div>
+    </div>
+
+    <!-- ฝั่งแสดงผลการ์ดตัวอย่าง -->
+    <div class="preview-wrapper">
+      <div id="qr-card">
+        <div class="card-badge">🎁 สิทธิพิเศษสำหรับลูกค้าใหม่</div>
+        <h2 class="card-title" id="cardHeadline">สมัคร Amaze ฟรี!<br>รับคูปองลูกค้าใหม่</h2>
+        <p class="card-subtitle" id="cardSubtext">พร้อมดีลสุดคุ้ม สมัครง่าย ใช้เวลาไม่นาน</p>
+
+        <div class="qr-box">
+          <div id="qrcode">
+            <div class="qr-placeholder">วางลิงก์ด้านซ้าย<br>แล้วกด "สร้าง QR Code"</div>
+          </div>
+          <div class="scan-cta">📲 สแกนด้วยกล้องมือถือเพื่อสมัคร</div>
+        </div>
+
+        <div class="card-steps">
+          1. เปิดกล้องมือถือสแกน QR นี้<br>
+          2. ดาวน์โหลดแอปและสมัคร Amaze Member<br>
+          3. รับคูปองลูกค้าใหม่ใช้งานได้ทันที
+        </div>
+
+        <div class="card-footer">
+          <span class="brand-tag">Amaze Super App</span>
+          <span id="cardStaff"></span>
+        </div>
+      </div>
+
+      <button id="downloadBtn" class="btn-download" onclick="downloadCard()" disabled>
+        📥 บันทึกการ์ดเป็นรูปภาพ (PNG)
+      </button>
+    </div>
+  </div>
+
+  <script>
+    let currentCleanUrl = '';
+
+    function extractAmazeUrl(rawText) {
+      const urlRegex = /(https?:\/\/[^\s]+)/g;
+      const matches = rawText.match(urlRegex);
+      if (!matches) return null;
+
+      // เลือกลิงก์ที่มี amaze.shop ก่อน
+      const amazeUrl = matches.find(url => url.includes('amaze.shop'));
+      return amazeUrl || matches[0];
+    }
+
+    function updateCardTexts() {
+      const headline = document.getElementById('headlineInput').value.trim();
+      const subtext = document.getElementById('subtextInput').value.trim();
+      const staff = document.getElementById('staffInput').value.trim();
+
+      document.getElementById('cardHeadline').textContent = headline || 'สมัคร Amaze ฟรี! รับคูปองลูกค้าใหม่';
+      document.getElementById('cardSubtext').textContent = subtext || 'พร้อมดีลสุดคุ้ม สมัครง่าย ใช้เวลาไม่นาน';
+      document.getElementById('cardStaff').textContent = staff ? staff : '';
+    }
+
+    // อัปเดตข้อความบนการ์ดแบบเรียลไทม์เวลาพิมพ์
+    ['headlineInput', 'subtextInput', 'staffInput'].forEach(id => {
+      document.getElementById(id).addEventListener('input', updateCardTexts);
+    });
+
+    function generateCard() {
+      const rawInput = document.getElementById('linkInput').value.trim();
+      const statusMsg = document.getElementById('statusMsg');
+      const qrContainer = document.getElementById('qrcode');
+      const downloadBtn = document.getElementById('downloadBtn');
+
+      updateCardTexts();
+
+      if (!rawInput) {
+        statusMsg.className = 'status error';
+        statusMsg.textContent = 'กรุณาวางลิงก์ Amaze ก่อนกดสร้างครับ';
+        return;
+      }
+
+      const extractedUrl = extractAmazeUrl(rawInput);
+      if (!extractedUrl) {
+        statusMsg.className = 'status error';
+        statusMsg.textContent = 'ไม่พบลิงก์ URL ในข้อความที่วาง กรุณาตรวจสอบอีกครั้ง';
+        return;
+      }
+
+      if (!extractedUrl.includes('amaze.shop') || !extractedUrl.includes('referral_code=')) {
+        statusMsg.className = 'status error';
+        statusMsg.textContent = 'เตือน: ลิงก์นี้ไม่มี referral_code ของ Amaze อาจทำให้ไม่ได้รับค่าแนะนำ แต่สร้าง QR ให้ตามลิงก์ที่ระบุครับ';
+      } else {
+        const refMatch = extractedUrl.match(/referral_code=([^&]+)/);
+        const shortRef = refMatch ? refMatch[1].slice(0, 8) + '...' : '';
+        statusMsg.className = 'status success';
+        statusMsg.textContent = `✓ พบ URL ถูกต้อง (รหัสอ้างอิง: ${shortRef}) พร้อมใช้งาน!`;
+      }
+
+      currentCleanUrl = extractedUrl;
+      qrContainer.innerHTML = '';
+
+      new QRCode(qrContainer, {
+        text: extractedUrl,
+        width: 210,
+        height: 210,
+        colorDark: '#111827',
+        colorLight: '#FFFFFF',
+        correctLevel: QRCode.CorrectLevel.M
+      });
+
+      downloadBtn.disabled = false;
+    }
+
+    async function downloadCard() {
+      const card = document.getElementById('qr-card');
+      const downloadBtn = document.getElementById('downloadBtn');
+      const staff = document.getElementById('staffInput').value.trim().replace(/\s+/g, '_');
+      const fileName = staff ? `Amaze_QR_${staff}.png` : 'Amaze_QR_Card.png';
+
+      downloadBtn.textContent = 'กำลังสร้างไฟล์รูปภาพ...';
+      downloadBtn.disabled = true;
+
+      try {
+        const canvas = await html2canvas(card, {
+          scale: 3, // ความละเอียดสูง คมชัดสำหรับปริ้นท์และขึ้นจอมือถือ
+          backgroundColor: null,
+          useCORS: true
+        });
+
+        const link = document.createElement('a');
+        link.download = fileName;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      } catch (err) {
+        alert('เกิดข้อผิดพลาดในการบันทึกรูปภาพ: ' + err.message);
+      } finally {
+        downloadBtn.textContent = '📥 บันทึกการ์ดเป็นรูปภาพ (PNG)';
+        downloadBtn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
