@@ -162,19 +162,42 @@
       background-color: var(--primary-dark);
     }
 
+    .save-actions {
+      width: 100%;
+      max-width: 340px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
     .btn-download {
       background-color: var(--secondary);
       color: white;
       width: 100%;
-      margin-top: 16px;
     }
 
     .btn-download:hover {
       background-color: #008F4C;
     }
 
-    .btn-download:disabled {
+    .btn-secondary {
+      background-color: #FFFFFF;
+      color: var(--text);
+      border: 1.5px solid #D1D5DB;
+      padding: 10px 14px;
+      font-size: 0.88rem;
+      width: 100%;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background-color: #F9FAFB;
+    }
+
+    button:disabled {
       background-color: #9CA3AF;
+      border-color: #9CA3AF;
+      color: #FFFFFF;
       cursor: not-allowed;
     }
 
@@ -290,6 +313,65 @@
       font-weight: 700;
       letter-spacing: 0.3px;
     }
+
+    /* Modal กดค้างเพื่อบันทึกรูป */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 24, 39, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 9999;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 360px;
+      background: #FFFFFF;
+      border-radius: 20px;
+      padding: 18px;
+      text-align: center;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.3);
+    }
+
+    .modal-title {
+      margin: 0 0 4px 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .modal-desc {
+      margin: 0 0 12px 0;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .modal-img-wrap {
+      background: #F4F6F9;
+      border-radius: 14px;
+      padding: 8px;
+      margin-bottom: 12px;
+    }
+
+    #modalPreviewImg {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 12px;
+      -webkit-touch-callout: default;
+      user-select: none;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+    }
   </style>
 </head>
 <body>
@@ -347,7 +429,7 @@
     <div class="preview-wrapper">
       <div id="qr-card">
         <div class="card-badge">🎁 สิทธิพิเศษสำหรับลูกค้าใหม่</div>
-        <h2 class="card-title" id="cardHeadline">สมัคร Amaze ฟรี!<br>รับคูปองลูกค้าใหม่</h2>
+        <h2 class="card-title" id="cardHeadline">สมัคร Amaze ฟรี! รับคูปองลูกค้าใหม่</h2>
         <p class="card-subtitle" id="cardSubtext">พร้อมดีลสุดคุ้ม สมัครง่าย ใช้เวลาไม่นาน</p>
 
         <div class="qr-box">
@@ -369,23 +451,52 @@
         </div>
       </div>
 
-      <button id="downloadBtn" class="btn-download" onclick="downloadCard()" disabled>
-        📥 บันทึกการ์ดเป็นรูปภาพ (PNG)
-      </button>
+      <div class="save-actions">
+        <button id="downloadBtn" class="btn-download" onclick="saveCardSmart()" disabled>
+          📥 บันทึกการ์ด (แชร์ / ดาวน์โหลด)
+        </button>
+        <button id="modalBtn" class="btn-secondary" onclick="openSaveModal()" disabled>
+          🖐️ เปิดหน้าต่างกดค้างบันทึกรูป
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal กดค้างเพื่อบันทึกรูป -->
+  <div id="saveModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <h3 id="modalTitle" class="modal-title">กดค้างที่รูปเพื่อบันทึกลงเครื่อง</h3>
+      <p class="modal-desc">เหมาะสำหรับ iPhone (Safari) หรือเบราว์เซอร์ในแอปที่บล็อกการดาวน์โหลดตรง</p>
+      <div class="modal-img-wrap">
+        <img id="modalPreviewImg" alt="การ์ด QR Code Amaze" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="triggerDirectDownload()">ดาวน์โหลดไฟล์</button>
+        <button class="btn-primary" onclick="closeSaveModal()">ปิด</button>
+      </div>
     </div>
   </div>
 
   <script>
     let currentCleanUrl = '';
+    let cachedBlob = null;
+    let cachedDataUrl = '';
+    let cachedFileName = 'Amaze_QR_Card.png';
+    let cachedSignature = '';
 
     function extractAmazeUrl(rawText) {
       const urlRegex = /(https?:\/\/[^\s]+)/g;
       const matches = rawText.match(urlRegex);
       if (!matches) return null;
 
-      // เลือกลิงก์ที่มี amaze.shop ก่อน
       const amazeUrl = matches.find(url => url.includes('amaze.shop'));
       return amazeUrl || matches[0];
+    }
+
+    function invalidateCardCache() {
+      cachedBlob = null;
+      cachedDataUrl = '';
+      cachedSignature = '';
     }
 
     function updateCardTexts() {
@@ -396,9 +507,9 @@
       document.getElementById('cardHeadline').textContent = headline || 'สมัคร Amaze ฟรี! รับคูปองลูกค้าใหม่';
       document.getElementById('cardSubtext').textContent = subtext || 'พร้อมดีลสุดคุ้ม สมัครง่าย ใช้เวลาไม่นาน';
       document.getElementById('cardStaff').textContent = staff ? staff : '';
+      invalidateCardCache();
     }
 
-    // อัปเดตข้อความบนการ์ดแบบเรียลไทม์เวลาพิมพ์
     ['headlineInput', 'subtextInput', 'staffInput'].forEach(id => {
       document.getElementById(id).addEventListener('input', updateCardTexts);
     });
@@ -408,12 +519,13 @@
       const statusMsg = document.getElementById('statusMsg');
       const qrContainer = document.getElementById('qrcode');
       const downloadBtn = document.getElementById('downloadBtn');
+      const modalBtn = document.getElementById('modalBtn');
 
       updateCardTexts();
 
       if (!rawInput) {
         statusMsg.className = 'status error';
-        statusMsg.textContent = 'กรุณาวางลิงก์ Amaze ก่อนกดสร้างครับ';
+        statusMsg.textContent = 'กรุณาวางลิงก์ Amaze ก่อนกดสร้างค่ะ';
         return;
       }
 
@@ -435,6 +547,7 @@
       }
 
       currentCleanUrl = extractedUrl;
+      invalidateCardCache();
       qrContainer.innerHTML = '';
 
       new QRCode(qrContainer, {
@@ -447,35 +560,139 @@
       });
 
       downloadBtn.disabled = false;
+      modalBtn.disabled = false;
     }
 
-    async function downloadCard() {
+    async function renderCardAsset() {
       const card = document.getElementById('qr-card');
+      const staffRaw = document.getElementById('staffInput').value.trim();
+      const safeStaff = staffRaw.replace(/[^\p{L}\p{N}_-]+/gu, '_').replace(/^_+|_+$/g, '');
+      const fileName = safeStaff ? `Amaze_QR_${safeStaff}.png` : 'Amaze_QR_Card.png';
+      const signature = `${currentCleanUrl}|${card.innerText}|${fileName}`;
+
+      if (cachedBlob && cachedDataUrl && cachedSignature === signature) {
+        return { blob: cachedBlob, dataUrl: cachedDataUrl, fileName: cachedFileName };
+      }
+
+      const canvas = await html2canvas(card, {
+        scale: 3,
+        backgroundColor: null,
+        useCORS: true
+      });
+
+      const dataUrl = canvas.toDataURL('image/png');
+      const blob = await new Promise((resolve, reject) => {
+        canvas.toBlob(result => {
+          if (result) resolve(result);
+          else reject(new Error('ไม่สามารถแปลงรูปภาพเป็น Blob ได้'));
+        }, 'image/png');
+      });
+
+      cachedBlob = blob;
+      cachedDataUrl = dataUrl;
+      cachedFileName = fileName;
+      cachedSignature = signature;
+
+      return { blob, dataUrl, fileName };
+    }
+
+    function isMobileBrowser() {
+      return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    }
+
+    async function saveCardSmart() {
       const downloadBtn = document.getElementById('downloadBtn');
-      const staff = document.getElementById('staffInput').value.trim().replace(/\s+/g, '_');
-      const fileName = staff ? `Amaze_QR_${staff}.png` : 'Amaze_QR_Card.png';
+      const modalBtn = document.getElementById('modalBtn');
+      const originalLabel = '📥 บันทึกการ์ด (แชร์ / ดาวน์โหลด)';
 
       downloadBtn.textContent = 'กำลังสร้างไฟล์รูปภาพ...';
       downloadBtn.disabled = true;
+      modalBtn.disabled = true;
 
       try {
-        const canvas = await html2canvas(card, {
-          scale: 3, // ความละเอียดสูง คมชัดสำหรับปริ้นท์และขึ้นจอมือถือ
-          backgroundColor: null,
-          useCORS: true
-        });
+        const { blob, dataUrl, fileName } = await renderCardAsset();
+        const file = new File([blob], fileName, { type: 'image/png' });
 
-        const link = document.createElement('a');
-        link.download = fileName;
-        link.href = canvas.toDataURL('image/png');
-        link.click();
+        // ชั้นที่ 1: Web Share Sheet (ไฟล์รูป) บนอุปกรณ์ที่รองรับ
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({
+              files: [file],
+              title: 'Amaze QR Card',
+              text: 'การ์ด QR Code ชวนสมัคร Amaze'
+            });
+            return;
+          } catch (shareErr) {
+            if (shareErr && shareErr.name === 'AbortError') {
+              showModalWithImage(dataUrl);
+              return;
+            }
+          }
+        }
+
+        // ชั้นที่ 2: Direct Download (เหมาะกับเดสก์ท็อปและเบราว์เซอร์ที่อนุญาต)
+        if (!isMobileBrowser()) {
+          triggerDirectDownload(dataUrl, fileName);
+          return;
+        }
+
+        // ชั้นที่ 3: Fallback Modal กดค้างบนมือถือ
+        showModalWithImage(dataUrl);
       } catch (err) {
         alert('เกิดข้อผิดพลาดในการบันทึกรูปภาพ: ' + err.message);
       } finally {
-        downloadBtn.textContent = '📥 บันทึกการ์ดเป็นรูปภาพ (PNG)';
+        downloadBtn.textContent = originalLabel;
         downloadBtn.disabled = false;
+        modalBtn.disabled = false;
       }
     }
+
+    async function openSaveModal() {
+      const modalBtn = document.getElementById('modalBtn');
+      modalBtn.disabled = true;
+      try {
+        const { dataUrl } = await renderCardAsset();
+        showModalWithImage(dataUrl);
+      } catch (err) {
+        alert('เกิดข้อผิดพลาดในการเตรียมรูปภาพ: ' + err.message);
+      } finally {
+        modalBtn.disabled = false;
+      }
+    }
+
+    function showModalWithImage(dataUrl) {
+      const img = document.getElementById('modalPreviewImg');
+      img.src = dataUrl;
+      document.getElementById('saveModal').classList.add('open');
+    }
+
+    function closeSaveModal() {
+      document.getElementById('saveModal').classList.remove('open');
+    }
+
+    async function triggerDirectDownload(precomputedUrl, precomputedName) {
+      try {
+        let dataUrl = precomputedUrl;
+        let fileName = precomputedName;
+        if (!dataUrl || !fileName) {
+          const asset = await renderCardAsset();
+          dataUrl = asset.dataUrl;
+          fileName = asset.fileName;
+        }
+        const link = document.createElement('a');
+        link.download = fileName;
+        link.href = dataUrl;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      } catch (err) {
+        alert('ไม่สามารถดาวน์โหลดไฟล์ตรงได้ กรุณากดค้างที่รูปแทน: ' + err.message);
+      }
+    }
+
+    document.getElementById('saveModal').addEventListener('click', (e) => {
+      if (e.target.id === 'saveModal') closeSaveModal();
+    });
   </script>
 </body>
 </html>
